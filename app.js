@@ -47,6 +47,7 @@
     btnDownloadAll: document.getElementById('btn-download-all'),
     btnShare: document.getElementById('btn-share'),
     btnTgShare: document.getElementById('btn-tg-share'),
+    btnChannel: document.getElementById('btn-channel'),
     btnTheme: document.getElementById('btn-theme'),
     cidrPrefix: document.getElementById('cidr-prefix'),
     cidrMask: document.getElementById('cidr-mask'),
@@ -387,9 +388,46 @@
     btn.addEventListener('click', () => switchMobileTab(btn.dataset.tab));
   });
 
+  function openTgUrl(url, isInsideTma, tg) {
+    if (isInsideTma && tg && typeof tg.openTelegramLink === 'function') {
+      try {
+        tg.openTelegramLink(url);
+        return;
+      } catch (_) {}
+    }
+    window.open(url, '_blank', 'noopener');
+  }
+
   function initTelegramMiniApp() {
     const tg = window.Telegram && window.Telegram.WebApp;
-    if (!tg || (!tg.initData && !tg.platform)) return;
+    const isInsideTma = Boolean(tg && (tg.initData || (tg.platform && tg.platform !== 'unknown')));
+
+    if (el.btnChannel) {
+      el.btnChannel.addEventListener('click', (e) => {
+        if (isInsideTma) {
+          e.preventDefault();
+          openTgUrl('https://t.me/mamkin_p', true, tg);
+        }
+      });
+    }
+
+    if (el.btnTgShare) {
+      el.btnTgShare.addEventListener('click', async () => {
+        let shareUrl = buildShareUrl();
+        if (shareUrl.length > 1500) {
+          try {
+            await navigator.clipboard.writeText(shareUrl);
+            showToast('Длинная ссылка скопирована в буфер');
+          } catch (_) {}
+          shareUrl = `${location.origin}${location.pathname}`;
+        }
+        const text = `Готовая подборка маршрутов (${state.selectedIds.size} серв., формат: ${state.format})`;
+        const tgShareLink = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(text)}`;
+        openTgUrl(tgShareLink, isInsideTma, tg);
+      });
+    }
+
+    if (!isInsideTma) return;
 
     document.documentElement.classList.add('is-tma');
 
@@ -420,20 +458,6 @@
           switchMobileTab('output');
         } else {
           el.btnCopy.click();
-        }
-      });
-    }
-
-    if (el.btnTgShare) {
-      el.btnTgShare.style.display = 'inline-block';
-      el.btnTgShare.addEventListener('click', () => {
-        const shareUrl = buildShareUrl();
-        const text = `Готовая подборка маршрутов (${state.selectedIds.size} серв., формат: ${state.format})`;
-        const tgShareLink = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(text)}`;
-        if (typeof tg.openTelegramLink === 'function') {
-          tg.openTelegramLink(tgShareLink);
-        } else {
-          window.open(tgShareLink, '_blank');
         }
       });
     }

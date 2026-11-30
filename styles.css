@@ -328,6 +328,11 @@ body {
   font-weight: 500;
   cursor: pointer;
   transition: 0.15s ease;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
 }
 
 .btn:hover {
