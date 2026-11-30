@@ -51,7 +51,11 @@
     cidrPrefix: document.getElementById('cidr-prefix'),
     cidrMask: document.getElementById('cidr-mask'),
     cidrHosts: document.getElementById('cidr-hosts'),
-    toast: document.getElementById('toast')
+    toast: document.getElementById('toast'),
+    panelLeft: document.querySelector('.panel-left'),
+    panelRight: document.querySelector('.panel-right'),
+    mobileTabs: document.querySelectorAll('.mobile-tab'),
+    mobileBadge: document.getElementById('mobile-badge')
   };
 
   let toastTimer = null;
@@ -219,6 +223,7 @@
     if (state.activePart >= files.length) state.activePart = 0;
 
     el.statsBadge.textContent = `${selectedServices.length} сервисов`;
+    if (el.mobileBadge) el.mobileBadge.textContent = String(selectedServices.length);
     el.countServices.textContent = String(selectedServices.length);
     el.countCidrs.textContent = String(cidrItems.length);
     el.countDomains.textContent = String(domainItems.length);
@@ -363,9 +368,30 @@
     }
   });
 
+  function switchMobileTab(tabName) {
+    el.mobileTabs.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+    if (el.panelLeft && el.panelRight) {
+      el.panelLeft.setAttribute('data-hidden', tabName === 'output' ? 'true' : 'false');
+      el.panelRight.setAttribute('data-hidden', tabName === 'services' ? 'true' : 'false');
+    }
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg && tg.MainButton && document.documentElement.classList.contains('is-tma')) {
+      tg.MainButton.setText(tabName === 'services' ? '⚡ Показать результат' : '📋 Копировать результат');
+      tg.MainButton.show();
+    }
+  }
+
+  el.mobileTabs.forEach((btn) => {
+    btn.addEventListener('click', () => switchMobileTab(btn.dataset.tab));
+  });
+
   function initTelegramMiniApp() {
     const tg = window.Telegram && window.Telegram.WebApp;
-    if (!tg || !tg.initDataUnsafe) return;
+    if (!tg || (!tg.initData && !tg.platform)) return;
+
+    document.documentElement.classList.add('is-tma');
 
     try {
       tg.ready();
@@ -384,6 +410,19 @@
     if (tp.text_color) rootStyle.setProperty('--text', tp.text_color);
     if (tp.hint_color) rootStyle.setProperty('--muted', tp.hint_color);
     if (tp.button_color) rootStyle.setProperty('--accent', tp.button_color);
+
+    if (tg.MainButton) {
+      tg.MainButton.setText('⚡ Показать результат');
+      tg.MainButton.show();
+      tg.MainButton.onClick(() => {
+        const isOutput = el.panelRight && el.panelRight.getAttribute('data-hidden') !== 'true';
+        if (!isOutput && window.innerWidth <= 980) {
+          switchMobileTab('output');
+        } else {
+          el.btnCopy.click();
+        }
+      });
+    }
 
     if (el.btnTgShare) {
       el.btnTgShare.style.display = 'inline-block';
@@ -436,4 +475,5 @@
   renderCategories();
   renderServices();
   renderOutput();
+  switchMobileTab('services');
 })();
