@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RouteGen — Генератор маршрутов для роутеров (Keenetic, MikroTik, OpenWrt, WireGuard)</title>
+  <meta name="description" content="Бесплатный генератор маршрутов и списков IP/доменов для Keenetic (.bat, DNS-маршруты), MikroTik (.rsc), OpenWrt (dnsmasq/nftset) и WireGuard/AmneziaWG без рекламы." />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">⇄</div>
+        <div>
+          <h1>RouteGen</h1>
+          <p class="subtitle">Генератор маршрутов и списков для роутеров</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-tg-share" class="btn btn-primary" style="display: none;" title="Отправить ссылку на сборку в Telegram">
+          ✈ В Telegram
+        </button>
+        <button id="btn-share" class="btn btn-ghost" title="Скопировать ссылку с текущими настройками">
+          🔗 Поделиться
+        </button>
+        <button id="btn-theme" class="btn btn-ghost" title="Переключить тему">
+          🌙 Тема
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container layout">
+    <!-- Левая колонка: Выбор сервисов и свои адреса -->
+    <section class="panel panel-left">
+      <div class="panel-header">
+        <h2>1. Сервисы и адреса</h2>
+        <div class="pill-actions">
+          <button id="btn-preset-ai" class="btn btn-xs" title="Выбрать популярные ИИ-сервисы">🤖 ИИ</button>
+          <button id="btn-preset-media" class="btn btn-xs" title="YouTube, Discord, Twitch, Spotify">🎬 Медиа</button>
+          <button id="btn-select-all" class="btn btn-xs">Выбрать всё</button>
+          <button id="btn-clear-all" class="btn btn-xs btn-ghost">Сбросить</button>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <input type="search" id="search-input" placeholder="Поиск сервиса, домена или IP (например: YouTube, OpenAI, 1.1.1.1)..." />
+      </div>
+
+      <div id="category-tabs" class="category-tabs" role="tablist"></div>
+
+      <div id="services-list" class="services-list"></div>
+
+      <div class="custom-section">
+        <label for="custom-input" class="section-label">
+          Свои домены, IP или CIDR (по одному в строке или через запятую)
+        </label>
+        <textarea id="custom-input" rows="4" placeholder="example.com&#10;192.168.100.0/24&#10;8.8.8.8"></textarea>
+      </div>
+    </section>
+
+    <!-- Правая колонка: Параметры генерации и результат -->
+    <section class="panel panel-right">
+      <div class="panel-header">
+        <h2>2. Формат и параметры</h2>
+        <span id="stats-badge" class="badge">0 сервисов</span>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="format-select">Платформа / Формат</label>
+          <select id="format-select">
+            <option value="keenetic-bat">Keenetic — IP-маршруты (.bat, до 1024/файл)</option>
+            <option value="keenetic-dns">KeeneticOS 5.0+ — DNS-маршруты (до 300/список)</option>
+            <option value="keenetic-kvas">Keenetic KVAS — список доменов</option>
+            <option value="mikrotik-rsc">MikroTik RouterOS — /ip route (.rsc)</option>
+            <option value="mikrotik-addrlist">MikroTik — Address List (.rsc)</option>
+            <option value="openwrt-nftset">OpenWrt — dnsmasq nftset (fw4)</option>
+            <option value="openwrt-ipset">OpenWrt — dnsmasq ipset</option>
+            <option value="wireguard-allowed">WireGuard / AmneziaWG — AllowedIPs</option>
+            <option value="amnezia-json">AmneziaVPN — Split Tunneling (.json)</option>
+            <option value="singbox-json">Sing-box — Rule-set (.json)</option>
+            <option value="pac-proxy">PAC-файл (Proxy Auto-Config)</option>
+            <option value="plain-cidr">Простой список IP / CIDR</option>
+            <option value="plain-domains">Простой список доменов</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="gateway-group">
+          <label for="gateway-input">Шлюз / Интерфейс</label>
+          <input type="text" id="gateway-input" value="0.0.0.0" placeholder="0.0.0.0 или WireGuard0 или 10.0.0.1" />
+          <small class="hint" id="gateway-hint">Для Keenetic .bat обычно 0.0.0.0 (шлюз выбирается при импорте) или IP шлюза</small>
+        </div>
+
+        <div class="form-group" id="listname-group" style="display: none;">
+          <label for="listname-input">Имя списка / таблицы</label>
+          <input type="text" id="listname-input" value="vpn_routes" placeholder="vpn_routes" />
+        </div>
+
+        <div class="form-group checkbox-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="include-comments" checked />
+            <span>Добавлять комментарии (названия сервисов)</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="dedupe-toggle" checked />
+            <span>Удалять дубликаты</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="summary-bar" id="summary-bar">
+        <div>Сервисов: <strong id="count-services">0</strong></div>
+        <div>IP / CIDR: <strong id="count-cidrs">0</strong></div>
+        <div>Доменов: <strong id="count-domains">0</strong></div>
+        <div>Частей: <strong id="count-parts">1</strong></div>
+      </div>
+
+      <div class="output-header">
+        <div id="part-tabs" class="part-tabs"></div>
+        <div class="output-actions">
+          <button id="btn-copy" class="btn btn-primary">📋 Копировать</button>
+          <button id="btn-download" class="btn btn-success">⬇ Скачать</button>
+          <button id="btn-download-all" class="btn btn-ghost" style="display: none;">📦 Скачать все части</button>
+        </div>
+      </div>
+
+      <pre id="output-preview" class="output-preview"><code>Выберите сервисы слева или введите свои адреса...</code></pre>
+
+      <details class="helper-box">
+        <summary>🛠 Быстрый CIDR-конвертер (префикс ↔ маска подсети)</summary>
+        <div class="cidr-calc">
+          <label>
+            Префикс (/0–/32):
+            <input type="number" id="cidr-prefix" min="0" max="32" value="24" />
+          </label>
+          <span>⇄</span>
+          <label>
+            Маска подсети:
+            <input type="text" id="cidr-mask" value="255.255.255.0" />
+          </label>
+          <div class="cidr-hosts" id="cidr-hosts">Адресов: 256 (хостов: 254)</div>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>RouteGen — статический генератор маршрутов. Всё работает локально в браузере, без трекинга и рекламы.</span>
+      <span>Поддержка: Keenetic, MikroTik, OpenWrt, WireGuard / AmneziaWG</span>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="generators.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
